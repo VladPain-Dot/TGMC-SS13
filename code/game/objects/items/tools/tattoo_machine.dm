@@ -27,7 +27,7 @@
 
 	SStgui.close_uis(src)
 	limb = selected
-	facing = patient.dir
+	facing = closest_cardinal_dir(patient.dir)
 	start_revision = limb.tattoo_revision
 	cells = list()
 	var/icon/body_part = limb.get_icon(patient.species.icobase)
@@ -91,7 +91,7 @@
 	var/list/design = params["design"]
 	if(!islist(design) || length(design) != length(cells))
 		return
-	var/icon/blank = icon('icons/mob/human.dmi', "blank", SOUTH)
+	var/icon/blank = icon('icons/mob/human.dmi', "", SOUTH)
 	var/icon/drawing = icon(blank)
 	for(var/i in 1 to length(cells))
 		var/ink = design[i]
