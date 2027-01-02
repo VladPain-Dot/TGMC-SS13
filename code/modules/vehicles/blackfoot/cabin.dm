@@ -116,7 +116,7 @@
 		fittings += gun
 
 /datum/interior/blackfoot/mob_enter(mob/enterer)
-	if(!aisle || enterer in occupants)
+	if(!aisle || (enterer in occupants))
 		return
 	enterer.forceMove(aisle)
 	..()
