@@ -41,6 +41,24 @@
 	var/datum/action/vehicle/blackfoot/targeting/targeting = pilot.actions_by_path[/datum/action/vehicle/blackfoot/targeting]
 	var/datum/action/vehicle/blackfoot/flight/flight = pilot.actions_by_path[/datum/action/vehicle/blackfoot/flight]
 	TEST_ASSERT(targeting && flight && pilot.actions_by_path[/datum/action/vehicle/blackfoot], "Pilot controls missing")
+	TEST_ASSERT(seat.tactical_map?.locator_override == craft && seat.tactical_map.owner == pilot, "Tactical map not tracking aircraft")
+	var/list/buttons = list()
+	for(var/datum/action/button in pilot.actions)
+		if(button.action_icon == 'icons/obj/vehicles/blackfoot_actions.dmi')
+			buttons[button.action_icon_state] = button
+	TEST_ASSERT_EQUAL(length(buttons), 12, "Missing Blackfoot buttons")
+	for(var/state in icon_states('icons/obj/vehicles/blackfoot_actions.dmi'))
+		TEST_ASSERT(buttons[state], "Unused Blackfoot icon: [state]")
+	var/datum/action/stow = buttons["stow-mode-transition"]
+	var/datum/action/engines = buttons["engine-idle"]
+	var/datum/action/takeoff = buttons["takeoff"]
+	var/datum/action/land = buttons["land"]
+	var/datum/action/radar = buttons["radar-ping"]
+	var/datum/action/nightvision = buttons["nightvision"]
+	var/datum/action/unbuckle = buttons["pilot-unbuckle"]
+	var/datum/action/disconnect = buttons["tug-disconnect"]
+	takeoff.action_activate()
+	TEST_ASSERT_EQUAL(craft.flight_state, "Stowed", "Takeoff bypassed engine startup")
 	TEST_ASSERT_EQUAL(length(seat.gauges), 3, "Missing gauges")
 	for(var/atom/movable/screen/blackfoot/gauge AS in seat.gauges)
 		TEST_ASSERT_EQUAL(gauge.displayed_percent, 100, "Gauge did not initialize at 100%")
@@ -55,8 +73,15 @@
 	var/obj/structure/bed/chair/blackfoot/gunner/rear = locate() in get_turf(craft.cabin.ramp)
 	gunner.forceMove(get_turf(rear))
 	TEST_ASSERT(rear.buckle_mob(gunner), "Gunner unable to buckle")
-	craft.set_flight_state("Idling")
-	craft.toggle_altitude(pilot)
+	craft.tug = allocate(/obj/structure/blackfoot_tug, craft)
+	craft.setDir(NORTH)
+	disconnect.action_activate()
+	TEST_ASSERT(!craft.tug, "Tug disconnect button failed")
+	stow.action_activate()
+	TEST_ASSERT_EQUAL(craft.flight_state, "Deployed", "Wing deployment failed")
+	engines.action_activate()
+	TEST_ASSERT_EQUAL(craft.flight_state, "Idling", "Engine button failed")
+	takeoff.action_activate()
 	TEST_ASSERT(craft.wash && !craft.relaymove(pilot, EAST), "Takeoff did not lock ground movement")
 	sleep(22 SECONDS)
 	TEST_ASSERT(craft.airborne() && craft.loc == get_highest_turf(site) && craft.shadow?.loc == site, "Failed takeoff")
@@ -132,19 +157,24 @@
 	probe.impact = null
 	TEST_ASSERT_EQUAL(craft.primary.rounds, 4, "Primary ammo not consumed")
 	var/mob/living/carbon/xenomorph/runner/contact = allocate(/mob/living/carbon/xenomorph/runner, aim)
-	craft.set_sensor("Radar")
+	radar.action_activate()
+	TEST_ASSERT_EQUAL(craft.sensor_mode, "Radar", "Radar button failed")
 	craft.scan_contacts()
 	TEST_ASSERT(length(craft.radar_blips), "Radar missed a lower-floor contact")
-	craft.set_sensor("Night vision")
+	nightvision.action_activate()
+	TEST_ASSERT(HAS_TRAIT(pilot, TRAIT_SEE_IN_DARK), "Night vision button failed")
 	TEST_ASSERT(!length(craft.radar_blips), "Radar left contacts after switching modes")
 	qdel(contact)
 	craft.process(1)
 	TEST_ASSERT(craft.battery < 600 && craft.fuel < 600, "Resources not consumed")
-	craft.toggle_altitude(pilot)
+	nightvision.action_activate()
+	TEST_ASSERT(!craft.sensor_mode, "Sensor button did not switch off")
+	land.action_activate()
 	TEST_ASSERT(craft.wash && !craft.relaymove(pilot, EAST), "Landing did not lock hover movement")
 	sleep(19 SECONDS)
 	TEST_ASSERT(!craft.airborne() && craft.loc == landing && !craft.shadow, "Failed landing")
-	seat.unbuckle_mob(pilot)
+	unbuckle.action_activate()
+	TEST_ASSERT(!pilot.buckled && !seat.tactical_map && !pilot.actions_by_path[/datum/action/vehicle/blackfoot], "Unbuckle left pilot controls active")
 	rear.unbuckle_mob(gunner)
 	TEST_ASSERT(craft.mob_exit(gunner), "Gunner exit failed")
 	qdel(gunner)

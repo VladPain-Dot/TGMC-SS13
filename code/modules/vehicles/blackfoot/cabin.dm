@@ -346,6 +346,7 @@
 	var/outboard
 	var/list/gauges = list()
 	var/atom/auto_target
+	var/datum/action/minimap/marine/external/blackfoot/tactical_map
 
 /obj/structure/bed/chair/blackfoot/gunner
 	name = "Blackfoot door gun"
@@ -393,6 +394,10 @@
 /obj/structure/bed/chair/blackfoot/post_buckle_mob(mob/user)
 	. = ..()
 	aircraft.add_occupant(user, control)
+	if(control == VEHICLE_CONTROL_DRIVE)
+		tactical_map = new
+		tactical_map.override_locator(aircraft)
+		tactical_map.give_action(user)
 	user.reset_perspective(aircraft)
 	user.client?.view_size.add(4)
 	if(outboard)
@@ -415,6 +420,8 @@
 	if(!outboard)
 		UnregisterSignal(user, list(COMSIG_MOB_MOUSEDOWN, COMSIG_MOB_MOUSEUP, COMSIG_MOB_MOUSEDRAG))
 	if(control == VEHICLE_CONTROL_DRIVE)
+		tactical_map?.remove_action(user)
+		QDEL_NULL(tactical_map)
 		aircraft.set_sensor(null)
 		aircraft.targeting = FALSE
 		if(aircraft.flight_state == BF_FLIGHT)

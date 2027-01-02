@@ -386,23 +386,86 @@
 	mouse_opacity = MOUSE_OPACITY_TRANSPARENT
 
 /obj/vehicle/sealed/blackfoot/generate_actions()
-	initialize_controller_action_type(/datum/action/vehicle/blackfoot, VEHICLE_CONTROL_DRIVE)
+	initialize_controller_action_type(/datum/action/vehicle/blackfoot/stow, VEHICLE_CONTROL_DRIVE)
+	initialize_controller_action_type(/datum/action/vehicle/blackfoot/engines, VEHICLE_CONTROL_DRIVE)
+	initialize_controller_action_type(/datum/action/vehicle/blackfoot/takeoff, VEHICLE_CONTROL_DRIVE)
 	initialize_controller_action_type(/datum/action/vehicle/blackfoot/flight, VEHICLE_CONTROL_DRIVE)
+	initialize_controller_action_type(/datum/action/vehicle/blackfoot/land, VEHICLE_CONTROL_DRIVE)
 	initialize_controller_action_type(/datum/action/vehicle/blackfoot/targeting, VEHICLE_CONTROL_DRIVE)
+	initialize_controller_action_type(/datum/action/vehicle/blackfoot/radar, VEHICLE_CONTROL_DRIVE)
+	initialize_controller_action_type(/datum/action/vehicle/blackfoot/nightvision, VEHICLE_CONTROL_DRIVE)
+	initialize_controller_action_type(/datum/action/vehicle/blackfoot/disconnect, VEHICLE_CONTROL_DRIVE)
+	initialize_controller_action_type(/datum/action/vehicle/blackfoot, VEHICLE_CONTROL_DRIVE)
+	initialize_passenger_action_type(/datum/action/vehicle/blackfoot/unbuckle)
 
 /datum/action/vehicle/blackfoot
 	name = "Blackfoot flight controls"
-	action_icon = 'icons/obj/vehicles/blackfoot_hardpoints.dmi'
-	action_icon_state = "engines"
+	desc = "Rear ramp, rescue winch, aircraft status and flight commands."
+	action_icon = 'icons/obj/vehicles/blackfoot_actions.dmi'
+	action_icon_state = "rear-door"
+	/// Direct buttons use the same validated commands as the flight menu.
+	var/command
+	var/reverse_command
 
 /datum/action/vehicle/blackfoot/action_activate()
 	var/obj/vehicle/sealed/blackfoot/craft = vehicle_target
 	if(craft?.pilot_ready(owner))
-		craft.controls(owner)
+		craft.controls(owner, command, reverse_command)
+
+/datum/action/vehicle/blackfoot/stow
+	name = "Deploy / stow wings"
+	action_icon_state = "stow-mode-transition"
+	command = "Deploy wings"
+	reverse_command = "Stow wings"
+
+/datum/action/vehicle/blackfoot/engines
+	name = "Start / stop engines"
+	action_icon_state = "engine-idle"
+	command = "Start engines"
+	reverse_command = "Stop engines"
+
+/datum/action/vehicle/blackfoot/takeoff
+	name = "Take off"
+	action_icon_state = "takeoff"
+	command = "Take off"
+
+/datum/action/vehicle/blackfoot/land
+	name = "Land"
+	action_icon_state = "land"
+	command = "Land"
+
+/datum/action/vehicle/blackfoot/disconnect
+	name = "Disconnect tug"
+	action_icon_state = "tug-disconnect"
+	command = "Disconnect tug"
+
+/datum/action/vehicle/blackfoot/radar
+	name = "Toggle radar"
+	action_icon_state = "radar-ping"
+	command = "Radar"
+
+/datum/action/vehicle/blackfoot/nightvision
+	name = "Toggle night vision"
+	action_icon_state = "nightvision"
+	command = "Night vision"
+
+/datum/action/vehicle/blackfoot/unbuckle
+	name = "Unbuckle from Blackfoot seat"
+	action_icon_state = "pilot-unbuckle"
+
+/datum/action/vehicle/blackfoot/unbuckle/action_activate()
+	var/obj/structure/bed/chair/blackfoot/seat = owner?.buckled
+	if(istype(seat) && seat.aircraft == vehicle_target && !owner.incapacitated())
+		seat.user_unbuckle_mob(owner, owner)
+
+/datum/action/minimap/marine/external/blackfoot
+	name = "Blackfoot tactical map"
+	action_icon = 'icons/obj/vehicles/blackfoot_actions.dmi'
+	action_icon_state = "minimap-vtol"
 
 /datum/action/vehicle/blackfoot/flight
 	name = "Toggle hover / forward flight"
-	action_icon_state = "transport-module"
+	action_icon_state = "vtol-mode-transition"
 
 /datum/action/vehicle/blackfoot/flight/action_activate()
 	var/obj/vehicle/sealed/blackfoot/craft = vehicle_target
@@ -413,8 +476,7 @@
 
 /datum/action/vehicle/blackfoot/targeting
 	name = "Toggle Blackfoot targeting"
-	action_icon = 'icons/obj/vehicles/blackfoot_hud.dmi'
-	action_icon_state = "targeting-reticle"
+	action_icon_state = "targeting-mode"
 
 /datum/action/vehicle/blackfoot/targeting/action_activate()
 	var/obj/vehicle/sealed/blackfoot/craft = vehicle_target
@@ -423,7 +485,7 @@
 	craft.targeting = !craft.targeting
 	to_chat(owner, span_notice("Primary targeting [craft.targeting ? "enabled" : "disabled"]."))
 
-/obj/vehicle/sealed/blackfoot/proc/controls(mob/living/user)
+/obj/vehicle/sealed/blackfoot/proc/controls(mob/living/user, command, reverse_command)
 	var/list/options = list("Toggle rear ramp")
 	switch(flight_state)
 		if(BF_STOWED)
@@ -439,7 +501,17 @@
 	if(airborne() || flight_state == BF_IDLE)
 		options += list("Radar", "Night vision", "Sensors off")
 	var/current = flight_state
-	var/choice = tgui_input_list(user, "[current] | Fuel [round(fuel)] | Battery [round(battery)] | [sensor_mode || "Sensors off"] | [primary]: [primary?.rounds] | [bay]: [bay?.rounds]", name, options)
+	var/choice = command
+	if(!command)
+		choice = tgui_input_list(user, "[current] | Fuel [round(fuel)] | Battery [round(battery)] | [sensor_mode || "Sensors off"] | [primary]: [primary?.rounds] | [bay]: [bay?.rounds]", name, options)
+	else
+		if(command == sensor_mode)
+			choice = "Sensors off"
+		else if(reverse_command && (reverse_command in options))
+			choice = reverse_command
+		if(!(choice in options))
+			balloon_alert(user, "unavailable: [current]")
+			return
 	if(!choice || QDELETED(src) || !pilot_ready(user) || current != flight_state)
 		return
 	playsound(cabin.aisle, 'sound/vehicles/vtol/buttonpress.ogg', 30)

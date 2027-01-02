@@ -57,6 +57,8 @@ Fire from open sky. Incoming shells and orbital strikes hit the highest intact s
 
 #### AD-71E Blackfoot
 
+The pilot has dedicated buttons for wings, engines, takeoff, flight mode, landing, targeting, radar, night vision, tactical map and tug release. Press the active sensor button again to switch it off. The rear-door icon opens **Blackfoot flight controls** for ramp, winch and status. Crew can use the unbuckle button to leave their station.
+
 Use the movement keys to taxi with the engines off. The tug is optional and speeds up taxiing. In hover or forward flight, **Page Up / Page Down** changes altitude by one connected level. The entire 3×3 hull must fit. Descending to street level keeps the aircraft airborne; use **Land** to touch down.
 
 Spawn `/obj/vehicle/sealed/blackfoot` on a clear 3×3 ground-map site. The base aircraft has a Chimera launcher and Hornet door gun. The `/minigun`, `/transport` and `/pararescue` variants replace the rear module. No round-start placements or role changes are required.
@@ -326,6 +328,8 @@ Shift + клик через прицельный бинокль показыва
 Над орудием должно быть открытое небо. Снаряды и орбитальные удары попадают в верхнюю целую поверхность в точке падения. Через проём снаряд может попасть на этаж ниже. Ставьте маяки орбитального удара и снабжения и включайте антенну снабжения под открытым небом. На консоли снабжения этаж наземной карты можно выбрать вручную. Если при погрузке площадку перекроют или маяк сдвинется с выбранной клетки, доставка отменится.
 
 #### AD-71E Blackfoot
+
+У пилота есть отдельные кнопки для крыльев, двигателей, взлёта, режима полёта, посадки, прицела, радара, ночного видения, тактической карты и отсоединения тягача. Повторное нажатие отключает активный датчик. Кнопка с задней дверью открывает меню **Blackfoot flight controls** с управлением рампой, лебёдкой и данными о состоянии аппарата. Чтобы покинуть кресло, нажмите кнопку отстёгивания.
 
 При выключенных двигателях можно рулить клавишами движения. Тягач необязателен и ускоряет руление. В висении и горизонтальном полёте **Page Up / Page Down** поднимают или опускают аппарат на один связанный уровень. Для манёвра нужно свободное пространство 3×3. На уровне улицы аппарат остаётся в воздухе. Для посадки выберите **Land**.
 
