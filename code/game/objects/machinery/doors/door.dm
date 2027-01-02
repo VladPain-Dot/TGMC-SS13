@@ -79,7 +79,7 @@
 		GLOB.elevator_doors -= src
 	return ..()
 
-/obj/machinery/door/proc/handle_multidoor()
+/obj/machinery/door/proc/handle_multidoor(fill_dir = dir)
 	fillers = list()
 
 	if(dir in list(EAST, WEST))
@@ -91,7 +91,7 @@
 
 	var/turf/T = get_turf(src)
 	for(var/i = 2 to width)
-		T = get_step(T,dir)
+		T = get_step(T, fill_dir)
 		fillers += new /obj/effect/opacifier(T, opacity)
 
 /obj/machinery/door/Bumped(atom/AM)
