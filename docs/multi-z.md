@@ -69,6 +69,12 @@ Spawn `/obj/vehicle/sealed/blackfoot` on a clear 3×3 ground-map site. The base 
 4. Radar and night vision share the battery. Radar places up to twelve contacts on marine minimaps within 45 tiles. Shoot the ground shadow to hit the aircraft.
 5. Apply `/obj/item/blackfoot_module` subtypes to the empty, stowed hull. Reload using `/obj/item/blackfoot_ammo` subtypes on the hull or crew seat. Chimera takes star shells or HE. Drag `/obj/structure/blackfoot_tug` onto a stowed aircraft to taxi. To refuel and recharge, park centered on `/obj/structure/blackfoot_pad` and click the hull.
 
+Xenos can jump onto the hull and ride it across levels. Stepping off in midair causes a fall. Lethal damage or fuel exhaustion in flight starts a three-second spin with flames and smoke. Get clear of the spinning shadow: the aircraft drops one level at a time and explodes on the first roof or ground it hits.
+
+The crash leaves a smoking wreck. Reinforce it with 50 plasteel sheets to restore 50 integrity, then weld the hull. Destroying the wreck removes it permanently.
+
+The AC4-E flak cannon fires from the aircraft’s current level. A tracer follows the round over exposed surfaces below. The shell descends at the target and detonates on impact.
+
 The cabin and controls are adapted for TGMC. The landing pad combines the original pump and computer. Weapons use TGMC projectile effects; the rescue dispensers supply trauma kits. Source: local RU-CMSS13 checkout (`106aa619d7`), Blackfoot vehicle, hardpoints and transport interior. Blackfoot icons and VTOL sound effects: CM-SS13 development team and RU-CM contributors, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
 
 ### Map setup
@@ -340,6 +346,12 @@ Shift + клик через прицельный бинокль показыва
 3. Включите прицел и стреляйте левой кнопкой мыши вперёд. Кормовой стрелок ведёт огонь назад при открытой рампе. В транспортном варианте можно пристегнуться к боковым поручням и стрелять из своего оружия. В спасательном варианте в режиме висения откройте рампу, выпустите трос и нажмите на рампу для спуска. При движении трос убирается.
 4. Радар и прибор ночного видения расходуют общий заряд. Радар отмечает до 12 целей в радиусе 45 клеток на миникартах морпехов. Чтобы попасть по аппарату с земли, стреляйте по тени.
 5. Для замены модуля примените подтип `/obj/item/blackfoot_module` к пустому аппарату со сложенными крыльями. Для перезарядки используйте подтип `/obj/item/blackfoot_ammo` на корпусе или кресле экипажа. Chimera принимает осветительные и фугасные снаряды. Для руления перетащите `/obj/structure/blackfoot_tug` на сложенный аппарат. Для заправки и зарядки поставьте его по центру `/obj/structure/blackfoot_pad` и нажмите на корпус.
+
+Ксеноморфы могут запрыгнуть на корпус и держаться на нём при смене высоты. Если сойти с корпуса в воздухе, вы упадёте. При разрушении аппарата в полёте или нехватке топлива Blackfoot загорается, дымит и три секунды вращается на месте. Отойдите от вращающейся тени: аппарат падает по одному уровню и взрывается при ударе о крышу или землю.
+
+После крушения остаётся дымящийся корпус. Укрепите его 50 листами пластали, чтобы восстановить 50 единиц прочности, затем используйте сварочный аппарат. При повторном уничтожении обломки исчезнут.
+
+Автопушка AC4-E стреляет с текущей высоты аппарата. Трассер виден с земли и с крыш под траекторией полёта. Над целью снаряд снижается и взрывается при попадании.
 
 Кабина и управление адаптированы под TGMC. Заправочная площадка совмещает насос и компьютер. Оружие использует эффекты боеприпасов TGMC, медицинские автоматы выдают наборы для лечения травм.
 

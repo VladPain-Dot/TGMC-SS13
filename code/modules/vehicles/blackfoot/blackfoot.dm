@@ -6,6 +6,8 @@
 #define BF_HOVER "Hover"
 #define BF_FLIGHT "Forward flight"
 #define BF_LANDING "Landing"
+#define BF_CRASHING "Losing altitude"
+#define BF_WRECK "Wrecked"
 
 /obj/vehicle/sealed/blackfoot
 	name = "\improper AD-71E Blackfoot"
@@ -40,7 +42,11 @@
 	var/next_altitude_change = 0
 	var/next_sound = 0
 	var/next_hud = 0
-	var/crashing = FALSE
+	/// Time of the next downward step during an uncontrolled descent.
+	var/next_drop = 0
+	var/next_smoke = 0
+	var/obj/effect/abstract/particle_holder/wreck_smoke
+	var/impact_time
 	var/obj/structure/blackfoot_tug/tug
 	var/list/radar_blips = list()
 
@@ -63,6 +69,7 @@
 	update_appearance()
 
 /obj/vehicle/sealed/blackfoot/Destroy()
+	QDEL_NULL(wreck_smoke)
 	STOP_PROCESSING(SSfastprocess, src)
 	QDEL_LIST(radar_blips)
 	QDEL_NULL(wash)
@@ -81,13 +88,13 @@
 	return ..()
 
 /obj/vehicle/sealed/blackfoot/proc/airborne()
-	return flight_state == BF_HOVER || flight_state == BF_FLIGHT || flight_state == BF_LANDING
+	return flight_state == BF_HOVER || flight_state == BF_FLIGHT || flight_state == BF_LANDING || flight_state == BF_CRASHING
 
 /obj/vehicle/sealed/blackfoot/proc/qualified(mob/living/user)
 	return ishuman(user) && user.skills.getRating(SKILL_LARGE_VEHICLE) >= SKILL_LARGE_VEHICLE_VETERAN
 
 /obj/vehicle/sealed/blackfoot/proc/pilot_ready(mob/living/user)
-	return qualified(user) && is_driver(user) && !user.incapacitated() && !crashing
+	return qualified(user) && is_driver(user) && !user.incapacitated() && flight_state != BF_CRASHING
 
 /obj/vehicle/sealed/blackfoot/CanAllowThrough(atom/movable/mover, turf/target)
 	. = ..()
@@ -114,7 +121,6 @@
 // The standard tank stacks everyone in the center on Z transitions.
 // Keep the same hull tile and run normal turf entry and Z-change hooks.
 /obj/hitbox/blackfoot/root_move(atom/movable/mover, atom/oldloc, direction, forced, list/turf/old_locs)
-	SIGNAL_HANDLER
 	if(!oldloc || oldloc.z == mover.z || !length(tank_desants))
 		return ..()
 	forceMove(mover.loc)
@@ -160,11 +166,19 @@
 					if(EAST, WEST)
 						mount.pixel_y = 3
 			. += mount
-	. += mutable_appearance(icon, "[state]_lights")
-	if(airborne() || flight_state == BF_TAKEOFF)
+	if(flight_state == BF_CRASHING)
+		// Flames are part of the rotating hull; smoke is left behind in the air.
+		for(var/side in list(-1, 1))
+			var/mutable_appearance/flames = mutable_appearance('icons/mob/OnFire.dmi', "Generic_mob_burning")
+			flames.pixel_x = 64 + (dir & (NORTH|SOUTH) ? 32 * side : 0)
+			flames.pixel_y = 64 + (dir & (EAST|WEST) ? 24 * side : 0)
+			. += flames
+	else if(flight_state != BF_WRECK)
+		. += mutable_appearance(icon, "[state]_lights")
+	if((airborne() && flight_state != BF_CRASHING) || flight_state == BF_TAKEOFF)
 		. += mutable_appearance(icon, "[state]_thrust")
 		. += mutable_appearance(icon, "fan-overlay")
-	if(obj_integrity < max_integrity * 0.5)
+	if(flight_state == BF_CRASHING || flight_state == BF_WRECK || obj_integrity < max_integrity * 0.5)
 		. += mutable_appearance(icon, "damage")
 	if(tug)
 		. += mutable_appearance(icon, "tug_underlay")
@@ -345,6 +359,9 @@
 	shadow.icon_state = "[airframe_state()]_shadow"
 
 /obj/vehicle/sealed/blackfoot/process(delta_time)
+	if(flight_state == BF_CRASHING)
+		process_crash()
+		return
 	if(flight_state == BF_FLIGHT && world.time >= lastmove && !fly_step(dir))
 		set_flight_state(BF_HOVER)
 	if(airborne())
@@ -373,17 +390,97 @@
 	if(airborne())
 		crash()
 		return
+	if(flight_state != BF_WRECK)
+		wreck_vehicle()
+		return
 	return ..()
 
-/obj/vehicle/sealed/blackfoot/proc/crash()
-	if(crashing)
+/obj/vehicle/sealed/blackfoot/ex_act(severity, direction)
+	// The crash blast reaches both the hull and its multi-tile hitbox.
+	if(flight_state == BF_WRECK && world.time < impact_time + 1 SECONDS)
 		return
-	crashing = TRUE
+	take_damage(severity, BRUTE, BOMB, FALSE, direction)
+
+/obj/vehicle/sealed/blackfoot/proc/crash()
+	if(flight_state == BF_CRASHING)
+		return
+	targeting = FALSE
+	set_sensor(null)
+	// Changing state also invalidates a pending landing callback.
+	set_flight_state(BF_CRASHING)
+	next_drop = world.time + 3 SECONDS
+	var/clockwise = prob(50)
+	animation_spin(1.6 SECONDS, clockwise = clockwise, sections = 4)
+	shadow?.animation_spin(1.6 SECONDS, clockwise = clockwise, sections = 4)
+	to_chat(cabin?.occupants, span_userdanger("Engine failure! Brace for impact!"))
 	var/turf/impact = overhead_impact_turf(get_turf(src)) || get_turf(src)
-	forceMove(impact)
+	impact.visible_message(span_userdanger("The Blackfoot is spinning out of control overhead! Get clear!"))
+	playsound(src, 'sound/vehicles/vtol/engineshutdown.ogg', 85)
+	process_crash()
+
+/obj/vehicle/sealed/blackfoot/proc/process_crash()
+	if(world.time >= next_smoke)
+		next_smoke = world.time + 0.3 SECONDS
+		new /obj/effect/temp_visual/smoke/blackfoot(get_turf(src))
+	if(world.time < next_drop)
+		return
+	var/turf/impact = get_turf(src)
+	if(isopenspaceturf(impact))
+		var/turf/below = GET_TURF_BELOW(impact)
+		if(below)
+			forceMove(below)
+			for(var/mob/crew AS in occupants)
+				crew.reset_perspective(src)
+			if(isopenspaceturf(below))
+				next_drop = world.time + 0.7 SECONDS
+				return
+			impact = below
 	playsound(impact, 'sound/effects/metal_crash.ogg', 90)
-	qdel(src)
+	wreck_vehicle()
 	cell_explosion(impact, 400, 50)
+
+/obj/vehicle/sealed/blackfoot/proc/wreck_vehicle()
+	animate(src)
+	transform = matrix()
+	density = TRUE
+	hitbox.density = TRUE
+	pass_flags &= ~Z_FLYING
+	hitbox.pass_flags &= ~Z_FLYING
+	impact_time = world.time
+	obj_integrity = max_integrity
+	name = "wrecked [initial(name)]"
+	color = "#888888"
+	if(rear_open)
+		toggle_ramp()
+	set_flight_state(BF_WRECK)
+	for(var/mob/passenger AS in cabin?.occupants)
+		cabin.mob_leave(passenger)
+	for(var/mob/living/rider AS in hitbox.tank_desants)
+		hitbox.remove_desant(rider)
+	wreck_smoke = new(src, /particles/tank_wreck_smoke)
+	wreck_smoke.particles.position = list(80, 80, 0)
+	QDEL_IN(wreck_smoke, 10 MINUTES)
+
+/obj/vehicle/sealed/blackfoot/proc/repair_wreck(obj/item/stack/sheet/plasteel/sheets)
+	if(flight_state != BF_WRECK || QDELETED(sheets) || !sheets.use(50))
+		return FALSE
+	QDEL_NULL(wreck_smoke)
+	name = initial(name)
+	color = initial(color)
+	obj_integrity = 50
+	set_flight_state(BF_STOWED)
+	return TRUE
+
+/obj/effect/temp_visual/smoke/blackfoot
+	pass_flags = Z_FLYING
+	layer = FLY_LAYER
+	color = "#565656"
+
+/obj/effect/temp_visual/smoke/blackfoot/Initialize(mapload)
+	. = ..()
+	pixel_x = rand(-24, 24)
+	pixel_y = rand(-12, 12)
+	animate(src, pixel_x = pixel_x + rand(-16, 16), pixel_y = pixel_y + 36, transform = matrix().Scale(2), alpha = 0, time = duration)
 
 /obj/vehicle/sealed/blackfoot/projectile_hit(atom/movable/projectile/proj, cardinal_move, uncrossing)
 	if(proj.shot_from == src || is_occupant(proj.firer))

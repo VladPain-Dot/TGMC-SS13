@@ -180,6 +180,8 @@
 	return M in cabin.occupants
 
 /obj/vehicle/sealed/blackfoot/enter_checks(mob/entering_mob, loc_override = FALSE)
+	if(flight_state == BF_WRECK)
+		return FALSE
 	return cabin?.aisle && !entering_mob.buckled && (ishuman(entering_mob) || isxeno(entering_mob)) && !airborne() && flight_state != BF_TAKEOFF && length(cabin.occupants) < max_occupants
 
 /obj/vehicle/sealed/blackfoot/mob_exit(mob/M, silent = FALSE, randomstep = FALSE)
