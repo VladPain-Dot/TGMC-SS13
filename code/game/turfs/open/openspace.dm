@@ -57,6 +57,10 @@
 ///Drops movables spawned on this turf after they ended their jump here
 /turf/open/openspace/proc/on_jump_land(datum/source, atom/movable/landing_atom)
 	SIGNAL_HANDLER
+	// This turf may receive the landing signal before the moving hitbox does.
+	if(isliving(landing_atom) && landing_atom.loc == src)
+		var/obj/hitbox/blackfoot/hull = locate() in src
+		hull?.add_desant(landing_atom)
 	zfall_if_on_turf(landing_atom)
 
 /turf/open/openspace/proc/zfall_if_on_turf(atom/movable/movable)

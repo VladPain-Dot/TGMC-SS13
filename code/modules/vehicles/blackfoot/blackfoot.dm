@@ -19,7 +19,8 @@
 	layer = ABOVE_MOB_LAYER
 	max_integrity = 500
 	max_occupants = 9
-	hitbox = /obj/hitbox
+	hitbox = /obj/hitbox/blackfoot
+	allow_pass_flags = PASS_TANK|PASS_AIR|PASS_WALKOVER|PASS_THROW
 	soft_armor = list(BULLET = 40, BOMB = 30, MELEE = 0, ACID = 0, FIRE = 30)
 	var/datum/interior/blackfoot/cabin
 	var/flight_state = BF_STOWED
@@ -87,6 +88,42 @@
 
 /obj/vehicle/sealed/blackfoot/proc/pilot_ready(mob/living/user)
 	return qualified(user) && is_driver(user) && !user.incapacitated() && !crashing
+
+/obj/vehicle/sealed/blackfoot/CanAllowThrough(atom/movable/mover, turf/target)
+	. = ..()
+	if((mover.pass_flags & PASS_TANK) || (mover in hitbox?.tank_desants))
+		return TRUE
+
+// Keep riders supported only while on the hull. Granting Z_FLYING would
+// also let them use the vertical movement keys to fly away.
+/obj/vehicle/sealed/blackfoot/add_desant(mob/living/rider)
+	RegisterSignal(rider, COMSIG_CAN_Z_MOVE, PROC_REF(support_rider))
+
+/obj/vehicle/sealed/blackfoot/proc/support_rider(atom/movable/rider, turf/start, turf/destination)
+	SIGNAL_HANDLER
+	if(start in hitbox?.locs)
+		return COMPONENT_CANT_Z_MOVE
+
+/obj/vehicle/sealed/blackfoot/remove_desant(mob/living/rider)
+	UnregisterSignal(rider, COMSIG_CAN_Z_MOVE)
+
+/obj/hitbox/blackfoot/add_desant(atom/movable/rider)
+	if(isliving(rider) && (rider.loc in locs))
+		return ..()
+
+// The standard tank stacks everyone in the center on Z transitions.
+// Keep the same hull tile and run normal turf entry and Z-change hooks.
+/obj/hitbox/blackfoot/root_move(atom/movable/mover, atom/oldloc, direction, forced, list/turf/old_locs)
+	SIGNAL_HANDLER
+	if(!oldloc || oldloc.z == mover.z || !length(tank_desants))
+		return ..()
+	forceMove(mover.loc)
+	for(var/mob/living/rider AS in tank_desants.Copy())
+		var/turf/destination = locate(x + rider.x - oldloc.x, y + rider.y - oldloc.y, z)
+		if(destination && (destination in locs))
+			rider.forceMove(destination)
+		else
+			remove_desant(rider)
 
 /obj/vehicle/sealed/blackfoot/proc/airframe_state()
 	switch(flight_state)
@@ -163,7 +200,7 @@
 		var/turf/check = tile
 		while(check)
 			for(var/atom/movable/blocker in check)
-				if(blocker.density && blocker != src && blocker != hitbox && !isobserver(blocker))
+				if(blocker.density && blocker != src && blocker != hitbox && !isobserver(blocker) && !(blocker in hitbox.tank_desants))
 					return
 			check = GET_TURF_ABOVE(check)
 	return site
@@ -220,7 +257,7 @@
 			if(tile.density || isgroundlessturf(tile) || isspaceturf(tile))
 				return FALSE
 			for(var/atom/movable/blocker in tile)
-				if(blocker.density && blocker != hitbox && blocker != src)
+				if(blocker.density && blocker != hitbox && blocker != src && !(blocker in hitbox.tank_desants))
 					return FALSE
 		setDir(direction)
 		lastmove = world.time + (tug ? 0.7 SECONDS : 1 SECONDS)
