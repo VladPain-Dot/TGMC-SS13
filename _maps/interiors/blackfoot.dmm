@@ -2,10 +2,6 @@
 "a" = (
 /turf/closed/interior/blackfoot,
 /area/interior/blackfoot)
-"b" = (
-/obj/structure/blackfoot_chassis,
-/turf/closed/interior/blackfoot,
-/area/interior/blackfoot)
 "c" = (
 /obj/structure/bed/chair/blackfoot,
 /turf/open/interior/blackfoot,
@@ -32,7 +28,7 @@ g
 d
 g
 a
-b
+a
 "}
 (2,1,1) = {"
 a

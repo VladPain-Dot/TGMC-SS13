@@ -1,6 +1,6 @@
 /obj/structure/blackfoot_tug
 	name = "UG8 aerospace tug"
-	desc = "Drag onto a stowed Blackfoot to allow the pilot to taxi."
+	desc = "Drag onto a stowed Blackfoot to increase taxi speed."
 	icon = 'icons/obj/vehicles/blackfoot_tug.dmi'
 	icon_state = "aerospace-tug"
 	pixel_x = -16
@@ -145,6 +145,8 @@
 
 /obj/item/blackfoot_module/cabin/rescue
 	name = "Blackfoot pararescue bay"
+	/// Refitting the module must not replenish the dispensers.
+	var/list/stock = list("east" = 8, "west" = 8)
 	icon_state = "pararescue-module"
 	overlay_prefix = "para"
 	ammo_type = null
@@ -252,10 +254,13 @@
 
 /obj/structure/bed/chair/blackfoot/proc/fire_mount(mob/living/user, atom/target, location, control_name, params)
 	SIGNAL_HANDLER
-	if(user.buckled != src || user.incapacitated() || !aircraft.airborne() || !istype(target) || istype(target, /atom/movable/screen))
+	if(user.buckled != src || user.incapacitated() || !aircraft.airborne())
 		return
 	var/list/modifiers = params2list(params)
 	if(!modifiers["left"] || modifiers["shift"] || modifiers["ctrl"])
+		return
+	target = get_turf_on_clickcatcher(target, user, params, ranged = TRUE)
+	if(!target)
 		return
 	if(control == VEHICLE_CONTROL_DRIVE)
 		if(!aircraft.targeting || !aircraft.pilot_ready(user))
@@ -273,10 +278,10 @@
 	SIGNAL_HANDLER
 	auto_target = null
 
-/obj/structure/bed/chair/blackfoot/proc/track_target(mob/user, atom/old_target, atom/new_target)
+/obj/structure/bed/chair/blackfoot/proc/track_target(mob/user, atom/old_target, atom/new_target, old_location, new_location, old_control, new_control, params)
 	SIGNAL_HANDLER
-	if(auto_target && !istype(new_target, /atom/movable/screen))
-		auto_target = new_target
+	if(auto_target)
+		auto_target = get_turf_on_clickcatcher(new_target, user, params, ranged = TRUE)
 
 /obj/structure/bed/chair/blackfoot/proc/fire_burst(mob/living/user)
 	if(QDELETED(user) || user.buckled != src || user.incapacitated() || QDELETED(auto_target) || !aircraft?.rear_open || !aircraft.airborne())

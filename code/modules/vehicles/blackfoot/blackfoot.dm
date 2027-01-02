@@ -88,18 +88,45 @@
 /obj/vehicle/sealed/blackfoot/proc/pilot_ready(mob/living/user)
 	return qualified(user) && is_driver(user) && !user.incapacitated() && !crashing
 
+/obj/vehicle/sealed/blackfoot/proc/airframe_state()
+	switch(flight_state)
+		if(BF_STOWED)
+			return "stowed"
+		if(BF_TAKEOFF, BF_HOVER, BF_LANDING)
+			return "vtol"
+	return "flight"
+
 /obj/vehicle/sealed/blackfoot/update_icon_state()
 	. = ..()
-	icon_state = flight_state == BF_STOWED ? "stowed" : (flight_state == BF_HOVER || flight_state == BF_LANDING ? "vtol" : "flight")
+	// Rear modules supply a complete hull, not a transparent hardpoint overlay.
+	var/state = airframe_state()
+	icon_state = bay?.overlay_prefix ? "[bay.overlay_prefix]_[state]" : state
+
+/obj/vehicle/sealed/blackfoot/setDir(newdir)
+	var/old_dir = dir
+	. = ..()
+	if(old_dir != dir && primary)
+		update_appearance(UPDATE_OVERLAYS)
 
 /obj/vehicle/sealed/blackfoot/update_overlays()
 	. = ..()
-	for(var/obj/item/blackfoot_module/module in list(engine, sensors, primary, bay))
+	var/state = airframe_state()
+	for(var/obj/item/blackfoot_module/module in list(engine, sensors, primary))
 		if(module.overlay_prefix)
-			. += mutable_appearance(icon, "[module.overlay_prefix]_[icon_state]")
-	if(airborne() || flight_state == BF_IDLE || flight_state == BF_TAKEOFF)
-		. += mutable_appearance(icon, "[icon_state]_lights")
-		. += mutable_appearance(icon, "[icon_state]_thrust")
+			var/mutable_appearance/mount = mutable_appearance(icon, "[module.overlay_prefix]_[state]")
+			// The north-facing tubes already meet the wing. Align the other
+			// views with the pylons without moving the radar or thrusters.
+			if(module == primary)
+				switch(dir)
+					if(SOUTH)
+						mount.pixel_y = 4
+					if(EAST, WEST)
+						mount.pixel_y = 3
+			. += mount
+	. += mutable_appearance(icon, "[state]_lights")
+	if(airborne() || flight_state == BF_TAKEOFF)
+		. += mutable_appearance(icon, "[state]_thrust")
+		. += mutable_appearance(icon, "fan-overlay")
 	if(obj_integrity < max_integrity * 0.5)
 		. += mutable_appearance(icon, "damage")
 	if(tug)
@@ -107,7 +134,9 @@
 
 /obj/vehicle/sealed/blackfoot/proc/set_flight_state(new_state)
 	flight_state = new_state
-	QDEL_NULL(line)
+	if(cabin?.indicator)
+		cabin.indicator.icon_state = (flight_state == BF_TAKEOFF || flight_state == BF_LANDING) ? "indicator_landing" : (airborne() ? "indicator_flight" : "indicator_landed")
+	retract_line()
 	QDEL_NULL(wash)
 	if(!airborne())
 		QDEL_NULL(shadow)
@@ -239,7 +268,7 @@
 	if(!clear_airspace(destination, direction))
 		balloon_alert(pilot, "no clear flight level")
 		return FALSE
-	QDEL_NULL(line)
+	retract_line()
 	next_altitude_change = world.time + 1 SECONDS
 	forceMove(destination)
 	for(var/mob/crew AS in occupants)
@@ -253,7 +282,7 @@
 	var/turf/destination = get_step(src, direction)
 	if(!clear_airspace(destination))
 		return FALSE
-	QDEL_NULL(line)
+	retract_line()
 	setDir(direction)
 	lastmove = world.time + (flight_state == BF_FLIGHT ? 2 : 4)
 	forceMove(destination)
@@ -276,7 +305,7 @@
 	else
 		shadow.forceMove(surface)
 	shadow.setDir(dir)
-	shadow.icon_state = "[icon_state]_shadow"
+	shadow.icon_state = "[airframe_state()]_shadow"
 
 /obj/vehicle/sealed/blackfoot/process(delta_time)
 	if(flight_state == BF_FLIGHT && world.time >= lastmove && !fly_step(dir))
@@ -437,7 +466,7 @@
 			toggle_ramp()
 		if("Toggle winch")
 			if(line)
-				QDEL_NULL(line)
+				retract_line()
 			else
 				deploy_line()
 		if("Radar", "Night vision")

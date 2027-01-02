@@ -4,39 +4,62 @@
 
 /area/interior/blackfoot
 	name = "AD-71E Blackfoot cabin"
-	base_lighting_alpha = 220
+	requires_power = FALSE
+	static_lighting = FALSE
+	base_lighting_alpha = 255
+
+/turf/closed/interior/blackfoot_border
+	name = "outside the cabin"
+	icon = 'icons/effects/alphacolors.dmi'
+	icon_state = "white"
+	color = COLOR_BLACK
 
 /turf/closed/interior/blackfoot
 	name = "airframe"
-	icon = 'icons/turf/floors.dmi'
-	icon_state = "transparent"
+	icon_state = ""
 	opacity = FALSE
 
 /turf/open/interior/blackfoot
 	name = "cabin deck"
-	icon = 'icons/turf/floors.dmi'
-	icon_state = "transparent"
+	icon_state = ""
 	allow_construction = FALSE
-
-/obj/structure/blackfoot_chassis
-	name = "Blackfoot cabin"
-	icon = 'icons/obj/vehicles/interiors/blackfoot_chassis.dmi'
-	icon_state = "chassis"
-	plane = GAME_PLANE
-	layer = ABOVE_NORMAL_TURF_LAYER
-	mouse_opacity = MOUSE_OPACITY_TRANSPARENT
-	anchored = TRUE
-	resistance_flags = RESIST_ALL
 
 /datum/interior/blackfoot
 	template = /datum/map_template/interior/blackfoot
 	var/turf/aisle
 	var/list/fittings = list()
 	var/obj/structure/blackfoot_door/rear/ramp
+	var/obj/structure/blackfoot_indicator/indicator
+	var/obj/structure/blackfoot_hatch/hatch
 
 /datum/interior/blackfoot/connect_atoms()
 	. = ..()
 	aisle = get_step(ramp, SOUTH)
+	// Render the hull on the turfs themselves, independent of visibility of the
+	// southwest corner. The source sprite is 96x179, aligned to the bottom.
+	var/static/list/deck_tiles = list()
+	for(var/turf/tile AS in reservation.reserved_turfs)
+		if(!(tile in loaded_turfs))
+			tile.ChangeTurf(/turf/closed/interior/blackfoot_border)
+			continue
+		var/column = tile.x - aisle.x + 1
+		var/row = tile.y - aisle.y + 3
+		var/key = "[column],[row]"
+		if(!deck_tiles[key])
+			var/icon/piece = icon('icons/obj/vehicles/interiors/blackfoot_chassis.dmi', "chassis")
+			piece.Crop(column * 32 + 1, row * 32 + 1, column * 32 + 32, row * 32 + 32)
+			var/icon/backing = icon('icons/effects/alphacolors.dmi', "white")
+			backing.Blend(COLOR_BLACK, ICON_MULTIPLY)
+			backing.Blend(piece, ICON_OVERLAY)
+			deck_tiles[key] = backing
+		tile.icon = deck_tiles[key]
+		tile.luminosity = 1
+	indicator = new(aisle)
+	for(var/side in list(EAST, WEST))
+		var/obj/structure/blackfoot_loader/loader = new(get_step(get_step(aisle, SOUTH), side))
+		loader.aircraft = container
+		loader.icon_state = side == EAST ? "chimera-ammo-interior-right" : "chimera-ammo-interior-left"
+		loader.pixel_x = side == EAST ? -3 : 3
 	refit()
 
 /datum/interior/blackfoot/proc/refit()
@@ -44,16 +67,30 @@
 		return
 	QDEL_LIST(fittings)
 	fittings = list()
+	hatch = null
 	var/obj/vehicle/sealed/blackfoot/craft = container
+	var/obj/item/blackfoot_module/cabin/rescue/rescue = craft.bay
+	if(istype(rescue))
+		hatch = new(get_turf(ramp))
+		hatch.ramp = ramp
+		fittings += hatch
 	for(var/side in list(EAST, WEST))
 		var/turf/door = get_step(aisle, side)
 		for(var/row in list(NORTH, SOUTH))
 			var/turf/seat_tile = get_step(door, row)
-			if(row == SOUTH && istype(craft.bay, /obj/item/blackfoot_module/cabin/rescue))
+			if(row == NORTH && istype(rescue))
 				var/obj/structure/bed/blackfoot/cot = new(seat_tile)
 				cot.icon_state = side == EAST ? "medevac-cot-right" : "medevac-cot-left"
+				cot.pixel_x = side == EAST ? -24 : -8
+				cot.buckling_x = side == EAST ? -8 : 8
+				cot.setDir(REVERSE_DIR(side))
 				fittings += cot
-				fittings += new /obj/structure/blackfoot_med(door)
+				var/obj/structure/blackfoot_med/dispenser = new(get_step(door, SOUTH))
+				dispenser.icon_state = side == EAST ? "medevac-IC-system-right" : "medevac-IV-system-left"
+				dispenser.pixel_x = side == EAST ? -9 : -23
+				dispenser.module = rescue
+				dispenser.side = side == EAST ? "east" : "west"
+				fittings += dispenser
 				continue
 			var/list/offsets = row == NORTH ? list(-6, 10) : list(3, 16)
 			for(var/offset in offsets)
@@ -69,6 +106,7 @@
 			station.aircraft = craft
 			station.outboard = side
 			station.setDir(side)
+			station.pixel_x = side == EAST ? 9 : -9
 			fittings += station
 	if(craft.bay?.ammo_type)
 		var/obj/structure/bed/chair/blackfoot/gunner/gun = new(get_turf(ramp))
@@ -87,7 +125,33 @@
 	. = ..()
 	aisle = null
 	ramp = null
+	indicator = null
+	hatch = null
 	fittings = null
+
+/obj/structure/blackfoot_indicator
+	name = "flight status"
+	icon = 'icons/obj/vehicles/interiors/blackfoot.dmi'
+	icon_state = "indicator_landed"
+	anchored = TRUE
+	density = FALSE
+	mouse_opacity = MOUSE_OPACITY_TRANSPARENT
+	resistance_flags = RESIST_ALL
+
+/obj/structure/blackfoot_loader
+	name = "Blackfoot ammunition loader"
+	icon = 'icons/obj/vehicles/blackfoot_peripherals.dmi'
+	pixel_y = -24
+	anchored = TRUE
+	density = FALSE
+	resistance_flags = RESIST_ALL
+	var/obj/vehicle/sealed/blackfoot/aircraft
+
+/obj/structure/blackfoot_loader/attackby(obj/item/I, mob/user, params)
+	if(istype(I, /obj/item/blackfoot_ammo))
+		aircraft.reload_mount(I, user)
+		return TRUE
+	return ..()
 
 /obj/vehicle/sealed/blackfoot/MouseDrop_T(atom/dropping, mob/user)
 	if(istype(dropping, /obj/structure/blackfoot_tug) && !user.incapacitated() && user.Adjacent(dropping) && Adjacent(user))
@@ -189,18 +253,42 @@
 		aircraft.cabin.mob_leave(user)
 
 /obj/vehicle/sealed/blackfoot/proc/toggle_ramp()
-	QDEL_NULL(line)
+	retract_line()
 	rear_open = !rear_open
 	cabin.ramp.icon_state = rear_open ? "rear door open" : "rear door closed"
 	playsound(cabin.ramp, 'sound/vehicles/vtol/mechanical.ogg', 35)
 
 /obj/vehicle/sealed/blackfoot/proc/deploy_line()
-	if(!istype(bay, /obj/item/blackfoot_module/cabin/rescue) || !rear_open || flight_state != BF_HOVER)
+	if(line || !cabin?.hatch || !rear_open || flight_state != BF_HOVER)
 		return
 	var/turf/site = overhead_impact_turf(get_step(get_step(src, REVERSE_DIR(dir)), REVERSE_DIR(dir)))
 	if(site && !site.density && !isgroundlessturf(site) && !is_blocked_turf(site))
 		line = new(site)
+		cabin.hatch.icon_state = "rappel_hatch_open"
+		flick("rappel_hatch_opening", cabin.hatch)
 		to_chat(cabin.occupants, span_notice("Rappel line deployed. Click the rear ramp to descend."))
+
+/obj/vehicle/sealed/blackfoot/proc/retract_line()
+	if(!line)
+		return
+	QDEL_NULL(line)
+	if(cabin?.hatch)
+		cabin.hatch.icon_state = "rappel_hatch_closed"
+		flick("rappel_hatch_closing", cabin.hatch)
+
+/obj/structure/blackfoot_hatch
+	name = "Blackfoot pararescue hatch"
+	icon = 'icons/obj/vehicles/interiors/blackfoot_64x64.dmi'
+	icon_state = "rappel_hatch_closed"
+	pixel_x = -16
+	pixel_y = -26
+	anchored = TRUE
+	density = FALSE
+	resistance_flags = RESIST_ALL
+	var/obj/structure/blackfoot_door/rear/ramp
+
+/obj/structure/blackfoot_hatch/attack_hand(mob/living/user)
+	ramp.attack_hand(user)
 
 /obj/effect/blackfoot_line
 	name = "Blackfoot rappel line"
@@ -213,23 +301,27 @@
 	name = "medical evacuation cot"
 	icon = 'icons/obj/vehicles/interiors/blackfoot_64x64.dmi'
 	icon_state = "medevac-cot-left"
-	pixel_x = -16
+	pixel_y = -29
+	buckling_y = -13
+	buildstacktype = null
 	anchored = TRUE
 	resistance_flags = RESIST_ALL
 
 /obj/structure/blackfoot_med
 	name = "Blackfoot NanoMed"
-	icon = 'icons/obj/vehicles/interiors/blackfoot.dmi'
-	icon_state = "fire-cab_mini"
+	icon = 'icons/obj/vehicles/interiors/blackfoot_64x64.dmi'
+	icon_state = "medevac-IV-system-left"
+	pixel_y = -2
 	anchored = TRUE
 	density = FALSE
 	resistance_flags = RESIST_ALL
-	var/doses = 8
+	var/obj/item/blackfoot_module/cabin/rescue/module
+	var/side
 
 /obj/structure/blackfoot_med/attack_hand(mob/living/user)
-	if(!doses || user.incapacitated())
+	if(!module?.stock[side] || user.incapacitated())
 		return
-	doses--
+	module.stock[side]--
 	user.put_in_hands(new /obj/item/stack/medical/heal_pack/advanced/bruise_pack(get_turf(src)))
 
 /obj/structure/bed/chair/blackfoot_passenger
@@ -260,14 +352,22 @@
 	icon = 'icons/obj/vehicles/interiors/blackfoot_64x64.dmi'
 	icon_state = "doorgun"
 	pixel_x = -16
-	pixel_y = -15
+	pixel_y = -5
 	buckling_y = 0
 	control = VEHICLE_CONTROL_EQUIPMENT
+
+/obj/structure/bed/chair/blackfoot/gunner/post_buckle_mob(mob/user)
+	. = ..()
+	icon_state = istype(aircraft.bay, /obj/item/blackfoot_module/cabin/minigun) ? "doorgun-mini-deployed" : "doorgun-deployed"
+
+/obj/structure/bed/chair/blackfoot/gunner/post_unbuckle_mob(mob/user)
+	. = ..()
+	icon_state = istype(aircraft.bay, /obj/item/blackfoot_module/cabin/minigun) ? "doorgun-mini" : "doorgun"
 
 /obj/structure/bed/chair/blackfoot/bar
 	name = "Blackfoot firing bar"
 	icon_state = "bars"
-	pixel_y = 0
+	pixel_y = 12
 	buckling_y = 0
 	control = VEHICLE_CONTROL_SETTINGS
 
