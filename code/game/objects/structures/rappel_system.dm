@@ -92,7 +92,6 @@
 	QDEL_NULL(rope)
 	QDEL_NULL(disabled_smoke)
 	return ..()
-	QDEL_NULL(rope)
 
 /obj/structure/dropship_equipment/shuttle/rappel_system/update_icon_state()
 	. = ..()

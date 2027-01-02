@@ -251,7 +251,6 @@ GLOBAL_VAR_INIT(ads_intercept_range, 9)
 	playsound(loc, 'sound/items/detector.ogg', 25, FALSE)
 
 /obj/machinery/deployable/mounted/sentry/ads_system/check_next_shot(datum/source, atom/gun_target, obj/item/weapon/gun/gun)
-	SIGNAL_HANDLER
 	// Interception fires on a fixed schedule outside the sentry's normal targeting range.
 	return
 

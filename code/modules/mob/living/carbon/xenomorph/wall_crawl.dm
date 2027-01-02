@@ -278,8 +278,10 @@
 	return ..()
 
 /mob/living/carbon/xenomorph/down()
-	if(!wall_grip && !remote_control && can_climb_walls() && isturf(loc) && !(locate(/obj/structure/ladder) in loc) && !ISDIAGONALDIR(dir) && isopenspaceturf(get_step(src, dir)))
-		return crawl_vertical(DOWN, REVERSE_DIR(dir))
+	if(!wall_grip && !remote_control && can_climb_walls() && isturf(loc) && !(locate(/obj/structure/ladder) in loc) && !ISDIAGONALDIR(dir))
+		var/turf/edge = get_step(src, dir)
+		if(isopenspaceturf(edge))
+			return crawl_vertical(DOWN, REVERSE_DIR(dir))
 	if(!wall_grip || remote_control)
 		return ..()
 	if(!isopenspaceturf(loc))

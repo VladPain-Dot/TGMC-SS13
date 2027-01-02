@@ -641,7 +641,6 @@ GLOBAL_LIST_INIT(boiler_glob_image_list, list(
 	succeed_activate(available_recasts >= maximum_recasts ? null : 5) // Greatly reduced cost for recasts.
 
 /datum/action/ability/activable/xeno/charge/sizzler_acid_dash/mob_hit(datum/source, mob/living/living_target)
-	SIGNAL_HANDLER
 	. = TRUE
 	if(living_target.stat || isxeno(living_target) || !(iscarbon(living_target))) // We leap past xenos.
 		return
@@ -653,7 +652,6 @@ GLOBAL_LIST_INIT(boiler_glob_image_list, list(
 	recast_prerequisite_met = TRUE
 
 /datum/action/ability/activable/xeno/charge/sizzler_acid_dash/charge_complete()
-	SIGNAL_HANDLER
 	. = ..()
 	UnregisterSignal(xeno_owner, COMSIG_MOVABLE_MOVED)
 	xeno_owner.remove_pass_flags(charge_pass_flags, type)

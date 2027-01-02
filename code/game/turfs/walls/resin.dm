@@ -119,7 +119,7 @@
 	take_damage(damage, I.damtype, MELEE)
 	playsound(src, SFX_ALIEN_RESIN_BREAK, 25, FALSE, MEDIUM_SOUND_RANGE)
 
-/turf/closed/wall/resin/dismantle_wall()
+/turf/closed/wall/resin/dismantle_wall(devastated = FALSE)
 	ScrapeAway()
 
 /turf/closed/wall/resin/ChangeTurf(newtype)

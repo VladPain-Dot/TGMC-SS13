@@ -1200,7 +1200,7 @@
 	remove_knight()
 	wearer = equipper
 	ADD_TRAIT(wearer, TRAIT_KNIGHT, src)
-	wearer.set_skills(wearer.skills.modifyRating(unarmed = 1, melee_weapons = 1, stamina = 1))
+	wearer.set_skills(wearer.skills.modifyRating(cqc = 1, melee_weapons = 1, stamina = 1))
 
 /obj/item/armor_module/module/knight/proc/on_suit_unequip(datum/source, mob/unequipper, slot)
 	SIGNAL_HANDLER
@@ -1212,5 +1212,5 @@
 		return
 	REMOVE_TRAIT(wearer, TRAIT_KNIGHT, src)
 	if(wearer.skills)
-		wearer.set_skills(wearer.skills.modifyRating(unarmed = -1, melee_weapons = -1, stamina = -1))
+		wearer.set_skills(wearer.skills.modifyRating(cqc = -1, melee_weapons = -1, stamina = -1))
 	wearer = null

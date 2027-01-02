@@ -299,7 +299,6 @@
 	return ..()
 
 /datum/action/ability/activable/xeno/pounce/abduction/movement_fx()
-	SIGNAL_HANDLER
 	. = ..()
 	if(return_path)
 		return_path += get_turf(owner)
