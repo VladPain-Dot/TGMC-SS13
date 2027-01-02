@@ -258,6 +258,7 @@
 	retract_line()
 	rear_open = !rear_open
 	cabin.ramp.icon_state = rear_open ? "rear door open" : "rear door closed"
+	refresh_controls()
 	playsound(cabin.ramp, 'sound/vehicles/vtol/mechanical.ogg', 35)
 
 /obj/vehicle/sealed/blackfoot/proc/deploy_line()
@@ -348,7 +349,6 @@
 	var/outboard
 	var/list/gauges = list()
 	var/atom/auto_target
-	var/datum/action/minimap/marine/external/blackfoot/tactical_map
 
 /obj/structure/bed/chair/blackfoot/gunner
 	name = "Blackfoot door gun"
@@ -396,14 +396,13 @@
 /obj/structure/bed/chair/blackfoot/post_buckle_mob(mob/user)
 	. = ..()
 	aircraft.add_occupant(user, control)
-	if(control == VEHICLE_CONTROL_DRIVE)
-		tactical_map = new
-		tactical_map.override_locator(aircraft)
-		tactical_map.give_action(user)
 	user.reset_perspective(aircraft)
 	user.client?.view_size.add(4)
 	if(outboard)
 		return
+	aircraft.refresh_controls()
+	if(control == VEHICLE_CONTROL_EQUIPMENT)
+		to_chat(user, span_notice("Use the rear-door button to open the ramp. Hold left click behind the aircraft to fire."))
 	RegisterSignal(user, COMSIG_MOB_MOUSEDOWN, PROC_REF(fire_mount))
 	RegisterSignal(user, COMSIG_MOB_MOUSEUP, PROC_REF(release_trigger))
 	RegisterSignal(user, COMSIG_MOB_MOUSEDRAG, PROC_REF(track_target))
@@ -422,13 +421,13 @@
 	if(!outboard)
 		UnregisterSignal(user, list(COMSIG_MOB_MOUSEDOWN, COMSIG_MOB_MOUSEUP, COMSIG_MOB_MOUSEDRAG))
 	if(control == VEHICLE_CONTROL_DRIVE)
-		tactical_map?.remove_action(user)
-		QDEL_NULL(tactical_map)
 		aircraft.set_sensor(null)
 		aircraft.targeting = FALSE
 		if(aircraft.flight_state == BF_FLIGHT)
 			aircraft.set_flight_state(BF_HOVER)
 	aircraft.remove_occupant(user)
+	if(user.client?.mouse_pointer_icon == 'icons/obj/vehicles/blackfoot_cursor.dmi')
+		user.client.mouse_pointer_icon = initial(user.client.mouse_pointer_icon)
 	user.reset_perspective()
 	user.client?.view_size.reset_to_default()
 	if(user.client)

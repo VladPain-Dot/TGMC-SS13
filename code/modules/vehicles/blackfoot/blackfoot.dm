@@ -199,6 +199,22 @@
 		set_sensor(null)
 	update_appearance()
 	update_shadow()
+	refresh_controls()
+	// Animate the sprite independently of the 3x3 collision footprint.
+	animate(src)
+	pixel_z = 0
+	switch(flight_state)
+		if(BF_TAKEOFF)
+			animate(src, pixel_z = 10, time = 7 SECONDS, delay = 14 SECONDS, easing = SINE_EASING)
+		if(BF_HOVER)
+			pixel_z = 10
+			animate(src, pixel_z = 14, time = 1 SECONDS, loop = -1, easing = SINE_EASING)
+			animate(pixel_z = 10, time = 1 SECONDS, easing = SINE_EASING)
+		if(BF_FLIGHT)
+			pixel_z = 10
+		if(BF_LANDING)
+			pixel_z = 10
+			animate(src, pixel_z = 0, time = 18 SECONDS, easing = SINE_EASING)
 	for(var/mob/crew AS in occupants)
 		to_chat(crew, span_notice("Blackfoot: [flight_state]."))
 
@@ -335,7 +351,10 @@
 		return FALSE
 	retract_line()
 	setDir(direction)
-	lastmove = world.time + (flight_state == BF_FLIGHT ? 2 : 4)
+	var/step_delay = flight_state == BF_FLIGHT ? 2 : 4
+	lastmove = world.time + step_delay
+	set_glide_size(DELAY_TO_GLIDE_SIZE(step_delay))
+	shadow?.set_glide_size(glide_size)
 	forceMove(destination)
 	return TRUE
 
@@ -530,7 +549,33 @@
 	initialize_controller_action_type(/datum/action/vehicle/blackfoot/nightvision, VEHICLE_CONTROL_DRIVE)
 	initialize_controller_action_type(/datum/action/vehicle/blackfoot/disconnect, VEHICLE_CONTROL_DRIVE)
 	initialize_controller_action_type(/datum/action/vehicle/blackfoot, VEHICLE_CONTROL_DRIVE)
+	initialize_controller_action_type(/datum/action/vehicle/blackfoot/ramp, VEHICLE_CONTROL_EQUIPMENT)
 	initialize_passenger_action_type(/datum/action/vehicle/blackfoot/unbuckle)
+
+/obj/vehicle/sealed/blackfoot/proc/refresh_controls()
+	for(var/mob/crew AS in occupants)
+		var/obj/structure/bed/chair/blackfoot/station = crew.buckled
+		if(!istype(station) || station.outboard)
+			continue
+		var/gunner = station.control == VEHICLE_CONTROL_EQUIPMENT
+		var/armed = airborne() && flight_state != BF_CRASHING && (gunner ? rear_open : targeting)
+		if(crew.client)
+			if(armed)
+				crew.client.mouse_pointer_icon = 'icons/obj/vehicles/blackfoot_cursor.dmi'
+			else if(crew.client.mouse_pointer_icon == 'icons/obj/vehicles/blackfoot_cursor.dmi')
+				crew.client.mouse_pointer_icon = initial(crew.client.mouse_pointer_icon)
+		var/datum/action/button = crew.actions_by_path[gunner ? /datum/action/vehicle/blackfoot/ramp : /datum/action/vehicle/blackfoot/targeting]
+		button?.set_toggle(gunner ? rear_open : armed)
+		if(gunner)
+			if(!armed)
+				station.auto_target = null
+			continue
+		button = crew.actions_by_path[/datum/action/vehicle/blackfoot/flight]
+		button?.set_toggle(flight_state == BF_FLIGHT)
+		button = crew.actions_by_path[/datum/action/vehicle/blackfoot/radar]
+		button?.set_toggle(sensor_mode == "Radar")
+		button = crew.actions_by_path[/datum/action/vehicle/blackfoot/nightvision]
+		button?.set_toggle(sensor_mode == "Night vision")
 
 /datum/action/vehicle/blackfoot
 	name = "Blackfoot flight controls"
@@ -574,11 +619,13 @@
 	command = "Disconnect tug"
 
 /datum/action/vehicle/blackfoot/radar
+	action_type = ACTION_TOGGLE
 	name = "Toggle radar"
 	action_icon_state = "radar-ping"
 	command = "Radar"
 
 /datum/action/vehicle/blackfoot/nightvision
+	action_type = ACTION_TOGGLE
 	name = "Toggle night vision"
 	action_icon_state = "nightvision"
 	command = "Night vision"
@@ -592,12 +639,18 @@
 	if(istype(seat) && seat.aircraft == vehicle_target && !owner.incapacitated())
 		seat.user_unbuckle_mob(owner, owner)
 
-/datum/action/minimap/marine/external/blackfoot
-	name = "Blackfoot tactical map"
-	action_icon = 'icons/obj/vehicles/blackfoot_actions.dmi'
-	action_icon_state = "minimap-vtol"
+/datum/action/vehicle/blackfoot/ramp
+	name = "Open / close rear ramp"
+	desc = "Open the ramp, then hold left click behind the aircraft to fire."
+	action_type = ACTION_TOGGLE
+
+/datum/action/vehicle/blackfoot/ramp/action_activate()
+	var/obj/vehicle/sealed/blackfoot/craft = vehicle_target
+	if(craft?.is_equipment_controller(owner) && !owner.incapacitated() && craft.flight_state != BF_CRASHING)
+		craft.toggle_ramp()
 
 /datum/action/vehicle/blackfoot/flight
+	action_type = ACTION_TOGGLE
 	name = "Toggle hover / forward flight"
 	action_icon_state = "vtol-mode-transition"
 
@@ -609,14 +662,20 @@
 	playsound(craft, 'sound/vehicles/vtol/flight_transition.ogg', 55)
 
 /datum/action/vehicle/blackfoot/targeting
+	action_type = ACTION_TOGGLE
+	desc = "While airborne, enable targeting and left-click ahead to fire."
 	name = "Toggle Blackfoot targeting"
 	action_icon_state = "targeting-mode"
 
 /datum/action/vehicle/blackfoot/targeting/action_activate()
 	var/obj/vehicle/sealed/blackfoot/craft = vehicle_target
-	if(!craft?.pilot_ready(owner) || !craft.airborne())
+	if(!craft?.pilot_ready(owner))
+		return
+	if(!craft.airborne())
+		to_chat(owner, span_warning("Take off before enabling targeting."))
 		return
 	craft.targeting = !craft.targeting
+	craft.refresh_controls()
 	to_chat(owner, span_notice("Primary targeting [craft.targeting ? "enabled" : "disabled"]."))
 
 /obj/vehicle/sealed/blackfoot/proc/controls(mob/living/user, command, reverse_command)
@@ -691,6 +750,7 @@
 			ADD_TRAIT(pilot, TRAIT_SEE_IN_DARK, REF(src))
 		pilot.update_sight()
 	sensor_mode = mode
+	refresh_controls()
 
 /obj/vehicle/sealed/blackfoot/proc/scan_contacts()
 	QDEL_LIST(radar_blips)

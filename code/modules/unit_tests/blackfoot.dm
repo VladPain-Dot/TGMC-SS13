@@ -1,3 +1,10 @@
+/datum/unit_test/blackfoot/proc/press(datum/action/control)
+	var/mob/previous_user = usr
+	usr = control.owner
+	usr.next_move = world.time - 1
+	control.button.Click(null, "mapwindow.map", "button=left;left=1")
+	usr = previous_user
+
 /datum/unit_test/blackfoot/Run()
 	if(SSmapping.configs[GROUND_MAP].map_name != "Exterior Test Yard")
 		return
@@ -41,13 +48,13 @@
 	var/datum/action/vehicle/blackfoot/targeting/targeting = pilot.actions_by_path[/datum/action/vehicle/blackfoot/targeting]
 	var/datum/action/vehicle/blackfoot/flight/flight = pilot.actions_by_path[/datum/action/vehicle/blackfoot/flight]
 	TEST_ASSERT(targeting && flight && pilot.actions_by_path[/datum/action/vehicle/blackfoot], "Pilot controls missing")
-	TEST_ASSERT(seat.tactical_map?.locator_override == craft && seat.tactical_map.owner == pilot, "Tactical map not tracking aircraft")
 	var/list/buttons = list()
 	for(var/datum/action/button in pilot.actions)
 		if(button.action_icon == 'icons/obj/vehicles/blackfoot_actions.dmi')
 			buttons[button.action_icon_state] = button
-	TEST_ASSERT_EQUAL(length(buttons), 12, "Missing Blackfoot buttons")
-	for(var/state in icon_states('icons/obj/vehicles/blackfoot_actions.dmi'))
+	TEST_ASSERT_EQUAL(length(buttons), 11, "Wrong number of Blackfoot buttons")
+	TEST_ASSERT(!buttons["minimap-vtol"], "Blackfoot granted an extra minimap")
+	for(var/state in icon_states('icons/obj/vehicles/blackfoot_actions.dmi') - "minimap-vtol")
 		TEST_ASSERT(buttons[state], "Unused Blackfoot icon: [state]")
 	var/datum/action/stow = buttons["stow-mode-transition"]
 	var/datum/action/engines = buttons["engine-idle"]
@@ -57,7 +64,7 @@
 	var/datum/action/nightvision = buttons["nightvision"]
 	var/datum/action/unbuckle = buttons["pilot-unbuckle"]
 	var/datum/action/disconnect = buttons["tug-disconnect"]
-	takeoff.action_activate()
+	press(takeoff)
 	TEST_ASSERT_EQUAL(craft.flight_state, "Stowed", "Takeoff bypassed engine startup")
 	TEST_ASSERT_EQUAL(length(seat.gauges), 3, "Missing gauges")
 	for(var/atom/movable/screen/blackfoot/gauge AS in seat.gauges)
@@ -80,24 +87,35 @@
 	var/obj/structure/bed/chair/blackfoot/gunner/rear = locate() in get_turf(craft.cabin.ramp)
 	gunner.forceMove(get_turf(rear))
 	TEST_ASSERT(rear.buckle_mob(gunner), "Gunner unable to buckle")
+	var/datum/action/ramp_button = gunner.actions_by_path[/datum/action/vehicle/blackfoot/ramp]
+	TEST_ASSERT(ramp_button && !gunner.actions_by_path[/datum/action/vehicle/blackfoot/targeting], "Gunner controls incorrect")
 	craft.tug = allocate(/obj/structure/blackfoot_tug, craft)
 	craft.setDir(NORTH)
-	disconnect.action_activate()
+	press(disconnect)
 	TEST_ASSERT(!craft.tug, "Tug disconnect button failed")
-	stow.action_activate()
+	press(stow)
 	TEST_ASSERT_EQUAL(craft.flight_state, "Deployed", "Wing deployment failed")
-	engines.action_activate()
+	press(engines)
 	TEST_ASSERT_EQUAL(craft.flight_state, "Idling", "Engine button failed")
-	takeoff.action_activate()
+	press(engines)
+	press(stow)
+	TEST_ASSERT_EQUAL(craft.flight_state, "Stowed", "Stopping engines or folding wings failed")
+	press(stow)
+	press(engines)
+	press(takeoff)
 	TEST_ASSERT(craft.wash && !craft.relaymove(pilot, EAST), "Takeoff did not lock ground movement")
 	sleep(22 SECONDS)
 	TEST_ASSERT(craft.airborne() && craft.loc == get_highest_turf(site) && craft.shadow?.loc == site, "Failed takeoff")
 	TEST_ASSERT(rider.z == craft.z && (rider.loc in craft.hitbox.locs), "Runner fell off during takeoff")
 	TEST_ASSERT(!craft.mob_exit(pilot), "Sealed exit bypassed airborne restrictions")
-	flight.action_activate()
+	press(flight)
 	TEST_ASSERT_EQUAL(craft.flight_state, "Forward flight", "Flight action failed")
 	TEST_ASSERT_EQUAL(craft.icon_state, "doorgun_flight", "Rear module not used as flight hull")
-	flight.action_activate()
+	var/list/flight_layers = list()
+	for(var/mutable_appearance/part AS in craft.update_overlays())
+		flight_layers += part.icon_state
+	TEST_ASSERT(flight.toggled && ("flight_thrust" in flight_layers) && ("fan-overlay" in flight_layers), "Missing flight animation or HUD indicator")
+	press(flight)
 	TEST_ASSERT_EQUAL(craft.flight_state, "Hover", "Hover action failed")
 	TEST_ASSERT_EQUAL(craft.icon_state, "doorgun_vtol", "Rear module not used as hover hull")
 	for(var/heading in GLOB.cardinals)
@@ -131,11 +149,17 @@
 	var/turf/aim = locate(landing.x + 4, landing.y, landing.z)
 	TEST_ASSERT_EQUAL(craft.shot_destination(get_highest_turf(aim), EAST), aim, "Failed to target ground")
 	TEST_ASSERT(!craft.shot_destination(aim, WEST), "Primary fired backwards")
-	var/params = "left=1"
+	var/params = "button=left"
 	SEND_SIGNAL(pilot, COMSIG_MOB_MOUSEDOWN, aim, null, "mapwindow.map", params)
 	TEST_ASSERT_EQUAL(craft.primary.rounds, 5, "Fired with safety on")
-	targeting.action_activate()
-	SEND_SIGNAL(pilot, COMSIG_MOB_MOUSEDOWN, get_highest_turf(aim), null, "mapwindow.map", params)
+	press(targeting)
+	TEST_ASSERT(targeting.toggled && craft.targeting, "Targeting button not active")
+	SEND_SIGNAL(pilot, COMSIG_MOB_MOUSEDOWN, aim, null, "mapwindow.map", "button=right")
+	TEST_ASSERT_EQUAL(craft.primary.rounds, 5, "Right click fired primary")
+	var/atom/movable/screen/click_catcher/catcher = allocate(/atom/movable/screen/click_catcher)
+	var/map_click = list2params(list("button" = "left", "screen-loc" = "12:16,8:16"))
+	SEND_SIGNAL(pilot, COMSIG_MOB_MOUSEDOWN, catcher, null, "mapwindow.map", map_click)
+	TEST_ASSERT_EQUAL(craft.primary.rounds, 4, "Aircraft camera click missed the target")
 	SEND_SIGNAL(pilot, COMSIG_MOB_MOUSEDOWN, aim, null, "mapwindow.map", params)
 	TEST_ASSERT_EQUAL(craft.primary.rounds, 4, "Pilot firing or cooldown failed")
 	sleep(10)
@@ -155,12 +179,14 @@
 	var/turf/aft = locate(landing.x - 4, landing.y, landing.z)
 	SEND_SIGNAL(gunner, COMSIG_MOB_MOUSEDOWN, aft, null, "mapwindow.map", params)
 	TEST_ASSERT_EQUAL(craft.bay.rounds, 10, "Fired through a closed ramp")
-	craft.toggle_ramp()
+	press(ramp_button)
+	TEST_ASSERT(ramp_button.toggled && craft.rear_open, "Gunner could not open ramp")
 	SEND_SIGNAL(gunner, COMSIG_MOB_MOUSEDOWN, aft, null, "mapwindow.map", params)
 	sleep(8)
 	SEND_SIGNAL(gunner, COMSIG_MOB_MOUSEUP, aft, null, "mapwindow.map", params)
 	TEST_ASSERT(craft.bay.rounds <= 8 && !rear.auto_target, "Hornet burst or trigger release failed")
-	craft.toggle_ramp()
+	press(ramp_button)
+	TEST_ASSERT(!ramp_button.toggled && !craft.rear_open, "Gunner could not close ramp")
 	craft.primary.rounds = 5
 	craft.primary.next_shot = 0
 	var/datum/ammo/mortar/exterior_probe/probe = GLOB.ammo_list[/datum/ammo/mortar/exterior_probe]
@@ -172,24 +198,24 @@
 	probe.impact = null
 	TEST_ASSERT_EQUAL(craft.primary.rounds, 4, "Primary ammo not consumed")
 	var/mob/living/carbon/xenomorph/runner/contact = allocate(/mob/living/carbon/xenomorph/runner, aim)
-	radar.action_activate()
+	press(radar)
 	TEST_ASSERT_EQUAL(craft.sensor_mode, "Radar", "Radar button failed")
 	craft.scan_contacts()
 	TEST_ASSERT(length(craft.radar_blips), "Radar missed a lower-floor contact")
-	nightvision.action_activate()
+	press(nightvision)
 	TEST_ASSERT(HAS_TRAIT(pilot, TRAIT_SEE_IN_DARK), "Night vision button failed")
 	TEST_ASSERT(!length(craft.radar_blips), "Radar left contacts after switching modes")
 	qdel(contact)
 	craft.process(1)
 	TEST_ASSERT(craft.battery < 600 && craft.fuel < 600, "Resources not consumed")
-	nightvision.action_activate()
+	press(nightvision)
 	TEST_ASSERT(!craft.sensor_mode, "Sensor button did not switch off")
-	land.action_activate()
+	press(land)
 	TEST_ASSERT(craft.wash && !craft.relaymove(pilot, EAST), "Landing did not lock hover movement")
 	sleep(19 SECONDS)
 	TEST_ASSERT(!craft.airborne() && craft.loc == landing && !craft.shadow, "Failed landing")
-	unbuckle.action_activate()
-	TEST_ASSERT(!pilot.buckled && !seat.tactical_map && !pilot.actions_by_path[/datum/action/vehicle/blackfoot], "Unbuckle left pilot controls active")
+	press(unbuckle)
+	TEST_ASSERT(!pilot.buckled && !pilot.actions_by_path[/datum/action/vehicle/blackfoot], "Unbuckle left pilot controls active")
 	rear.unbuckle_mob(gunner)
 	TEST_ASSERT(craft.mob_exit(gunner), "Gunner exit failed")
 	qdel(gunner)

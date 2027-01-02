@@ -32,6 +32,9 @@
 	adjust_sunder(sunder_amount)
 
 	apply_damages(severity * 0.5, severity * 0.5, blocked = BOMB, updating_health = TRUE)
+	// A lethal blast can gib the victim and delete its armor immediately.
+	if(QDELETED(src))
+		return
 
 	var/modified_severity = modify_by_armor(severity, BOMB)
 	INVOKE_ASYNC(src, TYPE_PROC_REF(/atom/movable, explosion_throw), modified_severity, direction)

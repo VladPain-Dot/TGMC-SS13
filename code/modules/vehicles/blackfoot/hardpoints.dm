@@ -300,9 +300,9 @@
 	if(user.buckled != src || user.incapacitated() || !aircraft.airborne() || aircraft.flight_state == BF_CRASHING)
 		return
 	var/list/modifiers = params2list(params)
-	if(!modifiers["left"] || modifiers["shift"] || modifiers["ctrl"])
+	if((modifiers[BUTTON] ? modifiers[BUTTON] != LEFT_CLICK : !modifiers[LEFT_CLICK]) || modifiers[SHIFT_CLICK] || modifiers["ctrl"])
 		return
-	target = get_turf_on_clickcatcher(target, user, params, ranged = TRUE)
+	target = mount_target(user, target, modifiers)
 	if(!target)
 		return
 	if(control == VEHICLE_CONTROL_DRIVE)
@@ -314,8 +314,16 @@
 			auto_target = target
 			fire_burst(user)
 	else
-		to_chat(user, span_warning("Open the rear ramp first."))
+		to_chat(user, span_warning("Use the rear-door button to open the ramp first."))
 	return COMSIG_MOB_CLICK_CANCELED
+
+// The crew's physical turf is in the cabin reservation, far from the camera.
+/obj/structure/bed/chair/blackfoot/proc/mount_target(mob/user, atom/target, list/modifiers)
+	if(istype(target, /atom/movable/screen/click_catcher) || istype(target, /atom/movable/render_plane_relay) || istype(target, /atom/movable/screen/plane_master) || istype(target, /obj/effect/abstract/z_holder))
+		return params2turf(modifiers["screen-loc"], get_turf(aircraft), user.client)
+	if(istype(target, /atom/movable/screen) || (!isturf(target) && !isturf(target?.loc)))
+		return
+	return target
 
 /obj/structure/bed/chair/blackfoot/proc/release_trigger()
 	SIGNAL_HANDLER
@@ -324,13 +332,15 @@
 /obj/structure/bed/chair/blackfoot/proc/track_target(mob/user, atom/old_target, atom/new_target, old_location, new_location, old_control, new_control, params)
 	SIGNAL_HANDLER
 	if(auto_target)
-		auto_target = get_turf_on_clickcatcher(new_target, user, params, ranged = TRUE)
+		auto_target = mount_target(user, new_target, params2list(params))
 
 /obj/structure/bed/chair/blackfoot/proc/fire_burst(mob/living/user)
 	if(QDELETED(user) || user.buckled != src || user.incapacitated() || QDELETED(auto_target) || !aircraft?.rear_open || !aircraft.airborne() || aircraft.flight_state == BF_CRASHING)
 		auto_target = null
 		return
-	aircraft.shoot(user, auto_target, aircraft.bay, REVERSE_DIR(aircraft.dir))
+	if(!aircraft.shoot(user, auto_target, aircraft.bay, REVERSE_DIR(aircraft.dir)))
+		auto_target = null
+		return
 	if(!aircraft.bay.rounds)
 		auto_target = null
 		return
@@ -351,11 +361,15 @@
 	return tile == surface ? target : surface
 
 /obj/vehicle/sealed/blackfoot/proc/shoot(mob/living/user, atom/target, obj/item/blackfoot_module/mount, heading)
-	if(!mount?.ammo_type || world.time < mount.next_shot)
+	if(!mount?.ammo_type || !airborne())
+		return
+	if(world.time < mount.next_shot)
+		balloon_alert(user, "cycling: [DisplayTimeText(mount.next_shot - world.time)]")
 		return
 	var/atom/aim = shot_destination(target, heading)
 	var/datum/ammo/ammo = GLOB.ammo_list[mount.ammo_type]
 	if(!aim || !ammo || get_dist(src, locate(aim.x, aim.y, z)) > ammo.max_range)
+		to_chat(user, span_warning("Aim at an exposed surface 3–[min(15, ammo?.max_range)] tiles [mount == primary ? "ahead of" : "behind"] the Blackfoot."))
 		return
 	if(!mount.rounds)
 		to_chat(user, span_warning("[mount] is empty."))
@@ -369,6 +383,7 @@
 	playsound(muzzle, mount == primary ? 'sound/vehicles/vtol/launcher.ogg' : 'sound/vehicles/vtol/doorgun.ogg', 65)
 	shot.fire_at(aim, user, src, shot.ammo.max_range, shot.projectile_speed, loc_override = muzzle)
 	to_chat(user, span_notice("[mount]: [mount.rounds] remaining."))
+	return TRUE
 
 /obj/structure/blackfoot_pad
 	name = "M9AB Blackfoot landing pad"

@@ -57,7 +57,7 @@ Fire from open sky. Incoming shells and orbital strikes hit the highest intact s
 
 #### AD-71E Blackfoot
 
-The pilot has dedicated buttons for wings, engines, takeoff, flight mode, landing, targeting, radar, night vision, tactical map and tug release. Press the active sensor button again to switch it off. The rear-door icon opens **Blackfoot flight controls** for ramp, winch and status. Crew can use the unbuckle button to leave their station.
+The pilot has dedicated buttons for wings, engines, takeoff, flight mode, landing, targeting, radar, night vision and tug release. The rear-door icon opens **Blackfoot flight controls** for the pilot. For the gunner it toggles the ramp directly. With the ramp open in flight, hold left click behind the aircraft to fire. Crew can use the unbuckle button to leave their station.
 
 Use the movement keys to taxi with the engines off. The tug is optional and speeds up taxiing. In hover or forward flight, **Page Up / Page Down** changes altitude by one connected level. The entire 3×3 hull must fit. Descending to street level keeps the aircraft airborne; use **Land** to touch down.
 
@@ -66,7 +66,7 @@ Spawn `/obj/vehicle/sealed/blackfoot` on a clear 3×3 ground-map site. The base 
 1. Drag yourself onto the hull. Buckle into the pilot seat at the south end of the cabin. **Large vehicle skill 3** is required only for the pilot. Resist to leave a seat. Click a side exit on the ground.
 2. Use **Blackfoot flight controls** to deploy wings, start engines and take off (21 seconds). Hover uses movement keys and burns three fuel units per second. Forward flight moves automatically and burns one per second. Turn with movement keys. Return to hover to land (18 seconds). Leave the entire landing zone clear.
 3. Toggle targeting and left-click ahead to fire. The rear gunner fires aft with the ramp open. Transport bars let passengers use their own guns. In pararescue hover, open the ramp, deploy the winch and click the ramp to descend. Moving retracts the line.
-4. Radar and night vision share the battery. Radar places up to twelve contacts on marine minimaps within 45 tiles. Shoot the ground shadow to hit the aircraft.
+4. With engines idling or in flight, select radar or night vision. Each consumes one battery unit per second. Press the active button again to switch it off. Every four seconds radar marks up to twelve living xenos within 45 tiles on the standard marine minimap. Check each connected floor for contacts. Shoot the ground shadow to hit the aircraft.
 5. Apply `/obj/item/blackfoot_module` subtypes to the empty, stowed hull. Reload using `/obj/item/blackfoot_ammo` subtypes on the hull or crew seat. Chimera takes star shells or HE. Drag `/obj/structure/blackfoot_tug` onto a stowed aircraft to taxi. To refuel and recharge, park centered on `/obj/structure/blackfoot_pad` and click the hull.
 
 Xenos can jump onto the hull and ride it across levels. Stepping off in midair causes a fall. Lethal damage or fuel exhaustion in flight starts a three-second spin with flames and smoke. Get clear of the spinning shadow: the aircraft drops one level at a time and explodes on the first roof or ground it hits.
@@ -335,7 +335,7 @@ Shift + клик через прицельный бинокль показыва
 
 #### AD-71E Blackfoot
 
-У пилота есть отдельные кнопки для крыльев, двигателей, взлёта, режима полёта, посадки, прицела, радара, ночного видения, тактической карты и отсоединения тягача. Повторное нажатие отключает активный датчик. Кнопка с задней дверью открывает меню **Blackfoot flight controls** с управлением рампой, лебёдкой и данными о состоянии аппарата. Чтобы покинуть кресло, нажмите кнопку отстёгивания.
+У пилота есть отдельные кнопки для крыльев, двигателей, взлёта, режима полёта, посадки, прицела, радара, ночного видения и отсоединения тягача. У пилота кнопка с задней дверью открывает меню **Blackfoot flight controls**, у стрелка — открывает и закрывает рампу. Чтобы стрелять в полёте, откройте рампу и удерживайте левую кнопку мыши на цели позади аппарата. Чтобы покинуть кресло, нажмите кнопку отстёгивания.
 
 При выключенных двигателях можно рулить клавишами движения. Тягач необязателен и ускоряет руление. В висении и горизонтальном полёте **Page Up / Page Down** поднимают или опускают аппарат на один связанный уровень. Для манёвра нужно свободное пространство 3×3. На уровне улицы аппарат остаётся в воздухе. Для посадки выберите **Land**.
 
@@ -344,7 +344,7 @@ Shift + клик через прицельный бинокль показыва
 1. Перетащите персонажа на корпус. Пристегнитесь в кресле пилота на южном конце салона. **Навык управления крупной техникой 3** нужен только пилоту. Чтобы отстегнуться, используйте Resist. На земле нажмите на боковой выход.
 2. В меню **Blackfoot flight controls** разложите крылья, запустите двигатели и взлетите (21 секунда). В висении управляйте движением клавишами направления. Расход топлива — три единицы в секунду. В горизонтальном полёте аппарат движется сам, расходует одну единицу в секунду и поворачивает по нажатию клавиш. Перед посадкой (18 секунд) перейдите в висение. Площадка должна оставаться свободной.
 3. Включите прицел и стреляйте левой кнопкой мыши вперёд. Кормовой стрелок ведёт огонь назад при открытой рампе. В транспортном варианте можно пристегнуться к боковым поручням и стрелять из своего оружия. В спасательном варианте в режиме висения откройте рампу, выпустите трос и нажмите на рампу для спуска. При движении трос убирается.
-4. Радар и прибор ночного видения расходуют общий заряд. Радар отмечает до 12 целей в радиусе 45 клеток на миникартах морпехов. Чтобы попасть по аппарату с земли, стреляйте по тени.
+4. На холостом ходу или в полёте включите радар или ночное видение. Каждый режим расходует одну единицу заряда в секунду. Повторное нажатие отключает активный режим. Каждые четыре секунды радар отмечает до 12 живых ксеноморфов в радиусе 45 клеток на обычной миникарте морпехов. Проверьте все связанные этажи: отметки видны на этаже цели. Чтобы попасть по аппарату с земли, стреляйте по тени.
 5. Для замены модуля примените подтип `/obj/item/blackfoot_module` к пустому аппарату со сложенными крыльями. Для перезарядки используйте подтип `/obj/item/blackfoot_ammo` на корпусе или кресле экипажа. Chimera принимает осветительные и фугасные снаряды. Для руления перетащите `/obj/structure/blackfoot_tug` на сложенный аппарат. Для заправки и зарядки поставьте его по центру `/obj/structure/blackfoot_pad` и нажмите на корпус.
 
 Ксеноморфы могут запрыгнуть на корпус и держаться на нём при смене высоты. Если сойти с корпуса в воздухе, вы упадёте. При разрушении аппарата в полёте или нехватке топлива Blackfoot загорается, дымит и три секунды вращается на месте. Отойдите от вращающейся тени: аппарат падает по одному уровню и взрывается при ударе о крышу или землю.
