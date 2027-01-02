@@ -44,7 +44,11 @@
 	var/next_hud = 0
 	/// Time of the next downward step during an uncontrolled descent.
 	var/next_drop = 0
-	var/next_smoke = 0
+	var/next_crash_step = 0
+	var/next_crash_alarm = 0
+	var/crash_turn
+	var/drift_dir
+	var/drift_remaining
 	var/obj/effect/abstract/particle_holder/wreck_smoke
 	var/impact_time
 	var/obj/structure/blackfoot_tug/tug
@@ -428,19 +432,40 @@
 	// Changing state also invalidates a pending landing callback.
 	set_flight_state(BF_CRASHING)
 	next_drop = world.time + 3 SECONDS
-	var/clockwise = prob(50)
-	animation_spin(1.6 SECONDS, clockwise = clockwise, sections = 4)
-	shadow?.animation_spin(1.6 SECONDS, clockwise = clockwise, sections = 4)
+	crash_turn = pick(-90, 90)
+	drift_dir = pick(GLOB.cardinals)
+	drift_remaining = rand(3, 5)
+	next_crash_step = world.time + 0.4 SECONDS
+	next_crash_alarm = world.time
+	new /obj/effect/temp_visual/smoke/blackfoot(get_turf(src))
 	to_chat(cabin?.occupants, span_userdanger("Engine failure! Brace for impact!"))
 	var/turf/impact = overhead_impact_turf(get_turf(src)) || get_turf(src)
 	impact.visible_message(span_userdanger("The Blackfoot is spinning out of control overhead! Get clear!"))
 	playsound(src, 'sound/vehicles/vtol/engineshutdown.ogg', 85)
-	process_crash()
 
 /obj/vehicle/sealed/blackfoot/proc/process_crash()
-	if(world.time >= next_smoke)
-		next_smoke = world.time + 0.3 SECONDS
+	if(world.time >= next_crash_alarm)
+		// The crash OGG is 13.08 seconds; leave one tick so it finishes before replaying.
+		next_crash_alarm = world.time + 13.1 SECONDS
+		playsound(src, 'sound/vehicles/vtol/vtol_crash.ogg', 50)
+	if(world.time >= next_crash_step)
+		next_crash_step = world.time + 0.4 SECONDS
+		// Rotate the directional hull, mounts and riders independently of momentum.
+		setDir(turn(dir, crash_turn))
+		shadow?.setDir(dir)
 		new /obj/effect/temp_visual/smoke/blackfoot(get_turf(src))
+		if(drift_remaining && world.time < next_drop)
+			var/turf/destination = get_step(src, drift_dir)
+			if(clear_airspace(destination))
+				set_glide_size(DELAY_TO_GLIDE_SIZE(0.4 SECONDS))
+				shadow?.set_glide_size(glide_size)
+				forceMove(destination)
+				drift_remaining--
+			else
+				drift_remaining = 0
+			if(!drift_remaining)
+				var/turf/site = overhead_impact_turf(get_turf(src))
+				site?.visible_message(span_userdanger("The Blackfoot is falling here! Get clear!"))
 	if(world.time < next_drop)
 		return
 	var/turf/impact = get_turf(src)
